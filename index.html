@@ -477,7 +477,26 @@ function interact(e) {
   const rect=canvas.getBoundingClientRect();
   touch((e.clientX-rect.left)*canvas.width/rect.width,(e.clientY-rect.top)*canvas.height/rect.height);
 }
-canvas.addEventListener("pointerdown",interact);
+function vibrateOnTouch(e) {
+  if(e.pointerType==="touch") navigator.vibrate?.(15);
+}
+canvas.addEventListener("pointercancel",()=>canvas.removeEventListener("pointerup",vibrateOnTouch));
+canvas.addEventListener("pointerdown",e=>{
+  interact(e);
+  if(e.pointerType!=="touch") return;
+
+  const app=window.Telegram?.WebApp;
+  if(app?.HapticFeedback && app.isVersionAtLeast("6.1")) {
+    app.HapticFeedback.impactOccurred("light");
+  } else if(navigator.vibrate) {
+    // Первое касание активирует вибрацию в браузере при отпускании пальца.
+    if(navigator.userActivation?.hasBeenActive===false) {
+      canvas.addEventListener("pointerup",vibrateOnTouch,{once:true});
+    } else {
+      vibrateOnTouch(e);
+    }
+  }
+});
 canvas.addEventListener("pointermove",e=>{
   if(e.buttons && clock-(touches.at(-1)?.start ?? -1)>.14) interact(e);
 });
